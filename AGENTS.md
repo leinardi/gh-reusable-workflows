@@ -33,7 +33,7 @@ make check-stage       # pre-commit on the staged files only
 make test              # scripts/test-*.sh: the workflows' inline scripts, stub gh, no token
 make pre-commit-install  # installs the pre-commit and commit-msg hooks
 make mk-common-update  # refresh the shared .mk snippets from leinardi/make-common@v1
-scripts/check-license-headers.sh  # the MIT header on every code file (also a pre-commit hook)
+pre-commit run check-license-headers --all-files  # the MIT header on every code file
 ```
 
 `make check` runs actionlint, yamllint, markdownlint, shellcheck, prettier, checkmake and the
@@ -50,8 +50,8 @@ annotate pull requests.
 | `scripts/test-version-bump-pr.sh` | the same for `version-bump-pr` (throwaway repositories, a local bare origin) |
 | `scripts/test-release-on-merge.sh` | the same for `release-on-merge`: the version comparison and the authorization table |
 | `scripts/test-dependabot-release.sh` | the same for `dependabot-release`: the authorization table and the head check |
-| `scripts/test-pre-commit-warmup.sh` | the warm-up's install step, and its cache key and prune wiring against `local-ci.yaml` |
-| `scripts/check-license-headers.sh` | the license-header check |
+| `scripts/test-pre-commit-warmup.sh` | the warm-up's install step, and its cache key and prune wiring against `local-ci.yaml`, and one exact Python release in it and `local-pre-commit-warmup.yaml` |
+| `.license-headers.conf` | which files carry the MIT header, read by the `check-license-headers` hook |
 | `scripts/bootstrap-mk-common.sh`, `.mk/` | shared make snippets from `leinardi/make-common`; `.mk/test.mk` is local |
 
 ### Generated or vendored: never hand-edit
@@ -112,10 +112,11 @@ annotate pull requests.
 
 ## License headers
 
-Every code file (shell and Python scripts, the Makefile, the repo-local `.mk` fragments) starts
-with the MIT notice of the `.idea/copyright` profile, with the year the file was created. The
-`check-license-headers` pre-commit hook (`scripts/check-license-headers.sh`) fails on any that
-lacks it. YAML, JSON and Markdown are never governed; the make-common files are exempt.
+Every code file (shell and Python scripts, the Makefile, the repo-local `.mk` fragments) starts with
+the MIT notice of the `.idea/copyright` profile, with the year the file was created. The
+`check-license-headers` pre-commit hook (from `leinardi/make-common`, configured in
+`.license-headers.conf`) fails on any that lacks it. YAML, JSON and Markdown are never governed; the
+make-common files are exempt.
 
 ## Markdown
 
@@ -169,7 +170,7 @@ Run before considering an edit done. `make check` applies to every row.
 | a `leinardi/gh-composite-actions` pin | the same SHA in every workflow and test; `make test`; read that release's notes for input or output changes |
 | `.github/workflows/local-*.yaml`, `.github/dependabot.yml` | `pre-commit run actionlint --all-files` |
 | `scripts/test-*.sh` | `make test`; break the code under test once and see the case fail |
-| `scripts/check-license-headers.sh`, any new code file | `scripts/check-license-headers.sh`; for the script, a file without the header must still fail it |
+| `.license-headers.conf`, any new code file | `pre-commit run check-license-headers --all-files`; for the configuration, a file without the header must still fail it |
 | `.pre-commit-config.yaml`, `Makefile`, `.mk/test.mk` | `make check`, `make help` |
 | `scripts/bootstrap-mk-common.sh` | port the change to make-common; `make help` proves the snippets still load |
 | `**/*.md`, `.agents/skills/**` | `make check` (markdownlint); prose wrapped at 100 columns |

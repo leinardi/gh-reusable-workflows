@@ -111,9 +111,10 @@ it executes) typed `chore`, `ci`, `docs` or `refactor` never reaches `v1`; a `fe
 `BREAKING CHANGE:` cuts a `v2`. `svu` also matches `feat`/`fix` anywhere before a colon
 (`prefix:` counts as `fix:`). See `AGENTS.md`.
 
-### License-header script
+### License headers
 
-A change to `scripts/check-license-headers.sh` must still fail on a file without the header.
+After a change to `.license-headers.conf`, the `check-license-headers` hook must still fail on a file
+without the header.
 
 ## Adversarial passes
 
@@ -124,7 +125,7 @@ A change to `scripts/check-license-headers.sh` must still fail on a file without
 - **Concurrency:** two runs in flight (job `concurrency` must serialize them), a tag pushed by
   someone else between the check and the publish.
 - **Contract drift:** the `.md`, `README.md` and `AGENTS.md` still describe what the YAML does.
-- **A check that can no longer fail:** `scripts/test-*.sh` and `scripts/check-license-headers.sh`
+- **A check that can no longer fail:** `scripts/test-*.sh` and the `check-license-headers` hook
   guard claims nobody re-checks by hand. Make the guarded thing go wrong and see whether the check
   still notices. A test whose `yq` extraction now returns nothing (a renamed step `id`), a case
   that asserts on output the code no longer prints, a governed-file filter that matches no file, a
