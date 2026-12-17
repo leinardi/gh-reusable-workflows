@@ -27,8 +27,8 @@
 # The install step's script is extracted with yq and run with stub `python` and `pre-commit`
 # commands, so what is tested is exactly what the workflow runs. The cache key and the prune call
 # are checked as written in the workflow, against the key format the callers' CI must restore and
-# against this repository's own CI (local-ci.yaml), which restores it. The prune itself is the
-# prune-caches action of leinardi/gh-composite-actions, tested there.
+# against this repository's own warm-up and CI (local-pre-commit-warmup.yaml, local-ci.yaml). The
+# prune itself is the prune-caches action of leinardi/gh-composite-actions, tested there.
 #
 # Needs: bash, yq (mikefarah v4).
 
@@ -37,6 +37,7 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 WORKFLOW="$ROOT/.github/workflows/pre-commit-warmup.yaml"
 LOCAL_CI="$ROOT/.github/workflows/local-ci.yaml"
+LOCAL_WARMUP="$ROOT/.github/workflows/local-pre-commit-warmup.yaml"
 
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
@@ -118,8 +119,11 @@ DEFAULT_PRE_COMMIT=$(wf '.on.workflow_call.inputs.pre_commit_version.default')
 check "pre_commit_version defaults to the version template-default's CI pins" "$DEFAULT_PRE_COMMIT" "4.6.2"
 check "local-ci installs the warm-up's default pre-commit" \
 	"$(ci_step '.name == "Install pre-commit"' .run)" "pip install --no-cache-dir pre-commit==$DEFAULT_PRE_COMMIT"
-check "local-ci sets up the warm-up's default Python" \
-	"$(ci_step '.id == "python"' '.with["python-version"]')" "$(wf '.on.workflow_call.inputs.python_version.default')"
+LOCAL_PYTHON=$(yq -r '.jobs["warm-pre-commit-cache"].with.python_version' "$LOCAL_WARMUP")
+check "local-pre-commit-warmup names an exact Python release" \
+	"$(grep -cE '^3\.[0-9]+\.[0-9]+$' <<<"$LOCAL_PYTHON")" "1"
+check "local-ci sets up the Python local-pre-commit-warmup names" \
+	"$(ci_step '.id == "python"' '.with["python-version"]')" "$LOCAL_PYTHON"
 
 echo "# cache key"
 
