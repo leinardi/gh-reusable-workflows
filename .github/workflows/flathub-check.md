@@ -34,8 +34,9 @@ reproducible archive. `flatpak-builder-lint` checks its manifest. The diff is pr
 | any other | `master` |
 | any, with `build-aux/flathub/first-submission` committed | nothing: the Flathub repository does not exist yet |
 
-A difference beyond the application source's tag and commit never fails the check; the summary names
-it. A Flathub repository that cannot be read fails it.
+A difference beyond the application source's tag and commit, in the manifest or in a module file or
+patch, never fails the check; the summary names it, and says whether `cargo-sources.json` differs as
+well. A Flathub repository that cannot be read fails it.
 
 ### build
 

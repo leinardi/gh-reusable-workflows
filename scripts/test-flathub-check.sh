@@ -136,6 +136,22 @@ expect_ok "a stable release is compared with Flathub"
 says "... with master" "Flathub master differs only in the app source's tag and commit"
 diff_step v0.9.0
 says "a 0.x release is compared with beta" "Flathub beta differs only in"
+echo '{"name": "engine", "buildsystem": "simple"}' >"$released/modules/engine.json"
+flathub "$released"
+diff_step v1.2.1
+expect_ok "a changed module file passes"
+says "... with its diff" '+{"name": "engine"}'
+says "... and is named for review" "differs beyond the app source's tag and commit"
+rm "$released/modules/engine.json"
+flathub "$released"
+diff_step v1.2.1
+says "a new module file is named for review too" "differs beyond the app source's tag and commit"
+echo '{"name": "engine"}' >"$released/modules/engine.json"
+echo '[{"type": "archive"}]' >"$released/cargo-sources.json"
+flathub "$released"
+diff_step v1.2.1
+says "other crates alone are only mentioned" "tag and commit (cargo-sources.json differs as well)"
+echo '[]' >"$released/cargo-sources.json"
 flathub "$released"
 diff_step v0.9.0
 expect_ok "a 0.x release without a beta branch passes"

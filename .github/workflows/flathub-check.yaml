@@ -207,17 +207,35 @@ jobs:
           if [ -f "$BRANCH_DIR/cargo-sources.json" ] && [ -f "$PAYLOAD/cargo-sources.json" ]; then
             review_diff --stat -- "$BRANCH_DIR/cargo-sources.json" "$PAYLOAD/cargo-sources.json"
           fi
+          # Every other file of the payload, a module or a patch: new, changed or the same.
+          others=0
+          while IFS= read -r file; do
+            if ! cmp -s "$BRANCH_DIR/$file" "$PAYLOAD/$file"; then
+              others=$((others + 1))
+              if [ -f "$BRANCH_DIR/$file" ]; then
+                review_diff -- "$BRANCH_DIR/$file" "$PAYLOAD/$file"
+              else
+                echo "$branch has no $file."
+              fi
+            fi
+          done < <(cd "$PAYLOAD" && find . -type f ! -path "./$APP_ID.json" ! -path ./cargo-sources.json \
+            -printf '%P\n' | LC_ALL=C sort)
           # Both manifests without the app source's tag and commit, which every release moves. A
           # manifest jq cannot read (none on the branch) counts as a difference.
           strip='del(.modules[]? | select(type == "object" and .name == $module) | .sources[]?
             | select(type == "object" and .type == "git" and .url == $app) | (.tag, .commit))'
           plain() { jq -S --arg module "$MODULE" --arg app "https://github.com/$REPOSITORY.git" "$strip" "$1"; }
-          if cmp -s <(plain "$BRANCH_DIR/$APP_ID.json" 2>/dev/null) <(plain "$PAYLOAD/$APP_ID.json"); then
+          if [ "$others" -eq 0 ] &&
+            cmp -s <(plain "$BRANCH_DIR/$APP_ID.json" 2>/dev/null) <(plain "$PAYLOAD/$APP_ID.json"); then
             verdict="Flathub $branch differs only in the app source's tag and commit"
           else
             verdict="Flathub $branch differs beyond the app source's tag and commit: review the"
-            verdict="$verdict manifest diff above before merging the Flathub pull request"
+            verdict="$verdict diff above before merging the Flathub pull request"
             echo "::notice::$verdict"
+          fi
+          # The crates follow Cargo.lock, so they are named but are no reason for a review.
+          if ! cmp -s "$BRANCH_DIR/cargo-sources.json" "$PAYLOAD/cargo-sources.json"; then
+            verdict="$verdict (cargo-sources.json differs as well)"
           fi
           echo "- Flathub check: $verdict." >>"$GITHUB_STEP_SUMMARY"
 
