@@ -150,11 +150,13 @@ says "... with its content" '+{"name": "engine"}'
 echo '{"name": "engine"}' >"$released/modules/engine.json"
 mkdir -p "$released/patches"
 echo "an old patch" >"$released/patches/old.patch"
+echo "a patch with an accent" >"$released/patches/café.patch"
 flathub "$released"
 diff_step v1.2.1
 expect_ok "a patch only on the branch passes"
 says "... and is named for review" "differs beyond the app source's tag and commit"
 says "... with its content" "-an old patch"
+says "... whatever its name" "-a patch with an accent"
 rm -r "$released/patches"
 echo "Flathub's own README" >"$released/README.md"
 echo '[{"type": "archive"}]' >"$released/cargo-sources.json"

@@ -214,7 +214,7 @@ jobs:
           fi
           # Every other file of the payload, a module or a patch: new, changed or the same.
           others=0
-          while IFS= read -r file; do
+          while IFS= read -r -d '' file; do
             if ! cmp -s "$BRANCH_DIR/$file" "$PAYLOAD/$file"; then
               others=$((others + 1))
               if [ -f "$BRANCH_DIR/$file" ]; then
@@ -224,15 +224,15 @@ jobs:
               fi
             fi
           done < <(cd "$PAYLOAD" && find . -type f ! -path "./$APP_ID.json" ! -path ./cargo-sources.json \
-            -printf '%P\n' | LC_ALL=C sort)
+            -printf '%P\0' | LC_ALL=C sort -z)
           # A module or patch only on the branch, which the release removes. The branch's other files
           # (its README, flathub.json) are not the payload's.
-          while IFS= read -r file; do
+          while IFS= read -r -d '' file; do
             if [ ! -f "$PAYLOAD/$file" ]; then
               others=$((others + 1))
               review_diff -- "$BRANCH_DIR/$file" /dev/null
             fi
-          done < <(git -C "$BRANCH_DIR" ls-files -- modules patches | LC_ALL=C sort)
+          done < <(git -C "$BRANCH_DIR" ls-files -z -- modules patches | LC_ALL=C sort -z)
           # Both manifests without the app source's tag and commit, which every release moves. A
           # manifest jq cannot read (none on the branch) counts as a difference.
           strip='del(.modules[]? | select(type == "object" and .name == $module) | .sources[]?
