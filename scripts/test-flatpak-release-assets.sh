@@ -23,7 +23,7 @@
 # SOFTWARE.
 #
 # Tests .github/workflows/flatpak-release-assets.yaml: its inline scripts, extracted with yq, and that
-# it merges exactly the artifacts flatpak-release-gate and flathub-check upload.
+# it takes exactly the artifacts flatpak-release-gate and flathub-check upload.
 #
 # Needs: bash, git, yq, jq.
 
@@ -71,21 +71,27 @@ expect_fail "another application's bundles are refused" "other-aarch64.flatpak"
 
 echo "# rules"
 read -r -d '' RULES <<'JQ' || true
-	conditions([]),
+	def steps_of($action): [.jobs.assets.steps[] | select(.uses // "" | startswith($action))];
+	"_flatpak/release-assets" as $files
+	| conditions([]),
 	(.jobs | to_entries[] | select(.value.if != null or .value.needs != null) | "\(.key): not unconditional"),
-	([.jobs.assets.steps[] | select(.uses // "" | startswith("actions/upload-artifact/merge@"))] as $merges
-		| select(($merges | map(.with | [.name, .pattern])) != [["release-assets", "{flatpak-bundle-*,flathub-payload}"]])
-		| "it does not merge the bundles and the payload into release-assets"),
-	([.jobs.assets.steps[] | select(.with.name? == "release-assets" and .with.path? != null) | .with.path] as $downloads
-		| [.jobs.assets.steps[] | select(.id == "check") | .env.ASSETS] as $checked
-		| select(($downloads | length) != 1 or $checked != $downloads) | "the checked directory is not the artifact's")
+	(steps_of("actions/download-artifact@") as $downloads
+		| select(($downloads | map(.with)) != [{pattern: "{flatpak-bundle-*,flathub-payload}", "merge-multiple": true, path: $files}])
+		| "it does not download the bundles and the payload into one directory"),
+	(steps_of("actions/upload-artifact@") as $uploads
+		| select(($uploads | map(.with | [.name, .path])) != [["release-assets", $files]])
+		| "it does not upload that directory as release-assets"),
+	(select([.jobs.assets.steps[] | select(.id == "check") | .env.ASSETS] != [$files]) | "the checked directory is not the artifact's"),
+	(select([.jobs.assets.steps[] | (.uses // .id // "" | split("@")[0])][-2:] != ["check", "actions/upload-artifact"]) | "the files are not checked before the upload")
 JQ
 no_problems
 common_controls
 planted "a conditional check" '(.jobs.assets.steps[] | select(.id == "check")).if = "false"' "conditional step: assets: Check"
 planted "no check" 'del(.jobs.assets.steps[] | select(.id == "check"))' "the checked directory is not the artifact's"
-planted "another pattern" '(.jobs.assets.steps[] | select(.with.pattern?)).with.pattern = "*"' "does not merge the bundles and the payload"
-planted "another artifact" '(.jobs.assets.steps[] | select(.with.pattern?)).with.name = "assets"' "does not merge the bundles and the payload"
+planted "another pattern" '(.jobs.assets.steps[] | select(.with.pattern?)).with.pattern = "*"' "does not download the bundles and the payload"
+planted "another artifact" '(.jobs.assets.steps[] | select(.with.name?)).with.name = "assets"' "does not upload that directory"
+planted "another directory" '(.jobs.assets.steps[] | select(.with.name?)).with.path = "."' "does not upload that directory"
+planted "an upload before the check" '.jobs.assets.steps |= (.[:-2] + [.[-1], .[-2]])' "not checked before the upload"
 
 # The names the pattern matches are those the two other workflows upload.
 uploads() {

@@ -26,7 +26,9 @@ on:
         type: string
         required: true
       rust_toolchain:
-        description: The Rust toolchain the audit reads the dependency graph with, such as `1.100.1`.
+        description: >-
+          The Rust toolchain the audit reads the dependency graph with, such as `1.100.1`: the one
+          `rust-toolchain.toml` pins, which takes precedence over it.
         type: string
         required: true
       config_opts:
@@ -92,7 +94,7 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ inputs.patch_artifact }}
-          path: ${{ runner.temp }}/bump
+          path: _flatpak/bump
 
       # The patch is version-bump-pr's, checked there against its allowed files. It is applied to the
       # index, so the tree is the one the bump commit holds.
@@ -100,7 +102,7 @@ jobs:
         id: patch
         if: inputs.patch_artifact != ''
         env:
-          PATCH: ${{ runner.temp }}/bump/bump.patch
+          PATCH: _flatpak/bump/bump.patch
         run: |
           set -euo pipefail
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
@@ -216,6 +218,7 @@ jobs:
           name: flatpak-bundle-${{ matrix.arch }}
           path: ${{ steps.conf.outputs.MODULE }}-${{ matrix.arch }}.flatpak
           if-no-files-found: error
+          overwrite: true
           retention-days: 7
 
   # cargo-deny with every check, the RustSec advisories included. Unconditional: the caller's CI may

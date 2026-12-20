@@ -139,6 +139,9 @@ COMMON_RULES='
 			  (select(.step.run // "" | contains("${{")) | "\(named): an expression in the script"),
 			  (select((.step.run // "") | contains("\n") and (startswith("set -euo pipefail\n") | not))
 				| "\(named): does not stop at a failure"),
+			  (select(.step.uses // "" | startswith("actions/upload-artifact@"))
+				| select(.step.with.overwrite != true)
+				| "\(named): a re-run cannot upload its artifact again"),
 			  (select(.step.uses // "" | startswith("actions/checkout@"))
 				| select(.step.with != {ref: expression("github.sha"), "persist-credentials": false})
 				| "\(named): not the calling commit without credentials"));
@@ -177,6 +180,8 @@ common_controls() {
 	planted "a step that may fail" "$first"'.steps[0]["continue-on-error"] = true' "continues on error"
 	planted "an input in a script" "$first"'.steps += [{name: "x", run: "echo ${{ inputs.tag }}"}]' "an expression in the script"
 	planted "a script that goes on after a failure" "$first"'.steps += [{name: "x", run: "false\ntrue\n"}]' "does not stop at a failure"
+	planted "an upload that a re-run cannot repeat" \
+		'del(.jobs[].steps[] | select(.uses // "" | startswith("actions/upload-artifact@")) | .with.overwrite)' "a re-run cannot upload"
 	planted "a checkout that keeps its credentials" \
 		'(.jobs[].steps[] | select(.uses // "" | startswith("actions/checkout@")) | .with["persist-credentials"]) = true' "without credentials"
 }

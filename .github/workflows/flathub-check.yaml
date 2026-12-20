@@ -93,7 +93,7 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ inputs.patch_artifact }}
-          path: ${{ runner.temp }}/bump
+          path: _flatpak/bump
 
       # The patch is version-bump-pr's, checked there against its allowed files. It is applied to the
       # index, so the tree is the one the bump commit holds.
@@ -101,7 +101,7 @@ jobs:
         id: patch
         if: inputs.patch_artifact != ''
         env:
-          PATCH: ${{ runner.temp }}/bump/bump.patch
+          PATCH: _flatpak/bump/bump.patch
         run: |
           set -euo pipefail
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
@@ -228,6 +228,7 @@ jobs:
           name: flathub-payload
           path: ${{ env.FILES }}/flathub-payload.tar
           if-no-files-found: error
+          overwrite: true
           retention-days: 7
 
       # The patched tree is on no remote: the test build gets it as a git bundle of one commit whose
@@ -253,6 +254,7 @@ jobs:
           name: flathub-test-source
           path: ${{ env.TEST_SOURCE }}
           if-no-files-found: error
+          overwrite: true
           retention-days: 7
 
   # The volume on /var/lib/flatpak keeps the runtime's update off the container's overlay, where a

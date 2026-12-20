@@ -33,21 +33,15 @@ jobs:
           set -euo pipefail
           scripts/release-conf.sh | tee -a "$GITHUB_OUTPUT"
 
-      - name: Merge the release assets
-        uses: actions/upload-artifact/merge@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-assets
-          pattern: "{flatpak-bundle-*,flathub-payload}"
-          retention-days: 7
-
-      # The merge only fails when nothing matches: a missing bundle would still publish, under a tag
-      # that can never move. So the merged list is checked.
-      - name: Download the release assets
+      - name: Download the bundles and the payload
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: release-assets
+          pattern: "{flatpak-bundle-*,flathub-payload}"
+          merge-multiple: true
           path: _flatpak/release-assets
 
+      # A pattern matches what there is: a missing bundle would still publish, under a tag that can
+      # never move. So the list is checked, before the files become the release's artifact.
       - name: Check the release assets
         id: check
         env:
@@ -66,3 +60,13 @@ jobs:
             printf 'Empty release assets:\n%s\n' "$empty" >&2
             exit 1
           fi
+
+      # Overwrites the artifact of an earlier attempt, so that a re-run can finish the release.
+      - name: Upload the release assets
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-assets
+          path: _flatpak/release-assets
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7

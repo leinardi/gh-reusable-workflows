@@ -11,7 +11,7 @@ when it passed. It writes nothing outside the run.
 | --- | --- | --- | --- |
 | `patch_artifact` | string | `""` | An artifact of the calling run holding `bump.patch`, applied to the commit before the build. [`version-bump-pr`](version-bump-pr.md)'s dry run uploads one, `version-bump-pr-patch`. Empty: the commit as it is. |
 | `container_image` | string | required | The flatpak-github-actions image to build in, such as `ghcr.io/flathub-infra/flatpak-github-actions:gnome-51`. Its tag is the runtime of the manifest. |
-| `rust_toolchain` | string | required | The Rust toolchain of the audit: the one the application pins. |
+| `rust_toolchain` | string | required | The Rust toolchain of the audit: the one `rust-toolchain.toml` pins, which takes precedence over it. |
 | `config_opts` | string | `""` | Meson options added to the application's module, one per line. |
 | `test_args` | string | `""` | `test-args` added to the manifest's top-level `build-options`, one per line. |
 | `restore_cache` | boolean | `false` | Restore a flatpak-builder cache the caller's CI saved. The gate never saves one, and no input changes that. |

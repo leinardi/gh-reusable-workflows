@@ -1,6 +1,6 @@
 # flatpak-release-assets
 
-Reusable workflow that merges what [`flatpak-release-gate`](flatpak-release-gate.md) and
+Reusable workflow that collects what [`flatpak-release-gate`](flatpak-release-gate.md) and
 [`flathub-check`](flathub-check.md) uploaded in the calling run into one artifact, `release-assets`,
 and checks that it holds exactly the files a release attaches, none of them empty:
 
