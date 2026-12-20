@@ -220,11 +220,19 @@ jobs:
               if [ -f "$BRANCH_DIR/$file" ]; then
                 review_diff -- "$BRANCH_DIR/$file" "$PAYLOAD/$file"
               else
-                echo "$branch has no $file."
+                review_diff -- /dev/null "$PAYLOAD/$file"
               fi
             fi
           done < <(cd "$PAYLOAD" && find . -type f ! -path "./$APP_ID.json" ! -path ./cargo-sources.json \
             -printf '%P\n' | LC_ALL=C sort)
+          # A module or patch only on the branch, which the release removes. The branch's other files
+          # (its README, flathub.json) are not the payload's.
+          while IFS= read -r file; do
+            if [ ! -f "$PAYLOAD/$file" ]; then
+              others=$((others + 1))
+              review_diff -- "$BRANCH_DIR/$file" /dev/null
+            fi
+          done < <(git -C "$BRANCH_DIR" ls-files -- modules patches | LC_ALL=C sort)
           # Both manifests without the app source's tag and commit, which every release moves. A
           # manifest jq cannot read (none on the branch) counts as a difference.
           strip='del(.modules[]? | select(type == "object" and .name == $module) | .sources[]?
