@@ -30,5 +30,8 @@ test: ## Test the inline scripts of the reusable workflows (stub gh, no network,
 	@"$(REPO_ROOT)/scripts/test-release-on-merge.sh"
 	@"$(REPO_ROOT)/scripts/test-dependabot-release.sh"
 	@"$(REPO_ROOT)/scripts/test-pre-commit-warmup.sh"
+	@"$(REPO_ROOT)/scripts/test-flatpak-release-gate.sh"
+	@"$(REPO_ROOT)/scripts/test-flathub-check.sh"
+	@"$(REPO_ROOT)/scripts/test-flatpak-release-assets.sh"
 
 endif # MK_LOCAL_TEST_INCLUDED

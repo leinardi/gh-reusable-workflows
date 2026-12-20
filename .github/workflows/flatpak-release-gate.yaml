@@ -1,0 +1,247 @@
+name: Flatpak release gate (reusable)
+
+# The gate of a release of a Meson and Flatpak application that make-common's release configuration
+# (build-aux/release.conf) describes. The stable manifest is built the way Flathub builds it, offline
+# from a cargo-sources.json generated from the tree's own Cargo.lock, with meson test run inside the
+# build, natively on x86_64 and aarch64; then flatpak-builder-lint checks the manifest and the
+# exported repository. Next to it, the audit checks the dependencies against the advisories. A caller
+# that needs this workflow publishes only when both passed. Nothing is written outside the run.
+#
+# The inline scripts are tested by scripts/test-flatpak-release-gate.sh, which extracts them with yq.
+# Keep them self-contained: they read their inputs from env only.
+on:
+  workflow_call:
+    inputs:
+      patch_artifact:
+        description: >-
+          An artifact of the calling run holding bump.patch (version-bump-pr's dry run uploads one),
+          applied to the commit first. Empty: the commit as it is.
+        type: string
+        required: false
+        default: ""
+      container_image:
+        description: >-
+          The flatpak-github-actions image to build in, whose tag is the runtime of the manifest,
+          such as `ghcr.io/flathub-infra/flatpak-github-actions:gnome-51`.
+        type: string
+        required: true
+      rust_toolchain:
+        description: The Rust toolchain the audit reads the dependency graph with, such as `1.100.1`.
+        type: string
+        required: true
+      config_opts:
+        description: >-
+          Meson options the gate adds to the application's module, one per line, such as
+          `-Dengine_selftest=true`.
+        type: string
+        required: false
+        default: ""
+      test_args:
+        description: >-
+          flatpak-builder test-args the gate adds to the manifest's build-options, one per line, such
+          as `--env=NAME=value`.
+        type: string
+        required: false
+        default: ""
+      restore_cache:
+        description: >-
+          Restore a flatpak-builder cache the caller's CI saved. The gate never saves one. Leave it
+          off with a verify_command: a module restored from the cache is not built or tested again.
+        type: boolean
+        required: false
+        default: false
+      verify_command:
+        description: >-
+          A command of the repository, such as `make check-selftest`, run after the build with the
+          build directories kept in .flatpak-builder/build. Empty: none.
+        type: string
+        required: false
+        default: ""
+
+permissions: {}
+
+jobs:
+  # The volume on /var/lib/flatpak keeps the runtime's update off the container's overlay, where a
+  # write that renames a directory of an image layer fails ("Invalid cross-device link").
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-26.04
+          - arch: aarch64
+            runner: ubuntu-26.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    container:
+      image: ${{ inputs.container_image }}
+      options: --privileged --volume /var/lib/flatpak
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Download the bump patch
+        if: inputs.patch_artifact != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.patch_artifact }}
+          path: ${{ runner.temp }}/bump
+
+      # The patch is version-bump-pr's, checked there against its allowed files. It is applied to the
+      # index, so the tree is the one the bump commit holds.
+      - name: Apply the bump patch
+        id: patch
+        if: inputs.patch_artifact != ''
+        env:
+          PATCH: ${{ runner.temp }}/bump/bump.patch
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git apply --index "$PATCH"
+          git --no-pager diff --cached --stat
+
+      # release-conf.sh prints a line only once the whole file passed its checks.
+      - name: Read build-aux/release.conf
+        id: conf
+        run: |
+          set -euo pipefail
+          scripts/release-conf.sh | tee -a "$GITHUB_OUTPUT"
+
+      # The container's root does not own the checkout, and the generator runs git.
+      - name: Generate cargo-sources.json from the tree's Cargo.lock
+        id: cargo-sources
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          make cargo-sources
+
+      # The metainfo's screenshot URLs follow the trunk, which a run from another ref (a dry run of a
+      # pull request branch) may not hold yet: there they name the dispatched commit, so its own
+      # screenshots are mirrored. A run on the trunk builds the metainfo as Flathub will.
+      - name: Point the screenshots at the commit off the trunk
+        id: screenshots
+        if: github.ref != format('refs/heads/{0}', github.event.repository.default_branch)
+        env:
+          APP_ID: ${{ steps.conf.outputs.APP_ID }}
+          REPOSITORY: ${{ steps.conf.outputs.REPOSITORY }}
+          TRUNK: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          metainfo="data/$APP_ID.metainfo.xml.in.in"
+          raw="https://raw.githubusercontent.com/$REPOSITORY"
+          if ! grep -qF "$raw/$TRUNK/" "$metainfo"; then
+            echo "No screenshot URL of $metainfo starts with $raw/$TRUNK/." >&2
+            exit 1
+          fi
+          sed -i "s|$raw/$TRUNK/|$raw/$GITHUB_SHA/|g" "$metainfo"
+          grep -F "<image" "$metainfo"
+
+      # Flathub runs the tests of the application's module; the stable manifest leaves them off for a
+      # plain local build, so the gate builds a copy that turns them on. A module may be the name of
+      # a file (a string), so only the objects are matched by name.
+      - name: Write the gate manifest
+        id: manifest
+        env:
+          APP_ID: ${{ steps.conf.outputs.APP_ID }}
+          MODULE: ${{ steps.conf.outputs.MODULE }}
+          CONFIG_OPTS: ${{ inputs.config_opts }}
+          TEST_ARGS: ${{ inputs.test_args }}
+        run: |
+          set -euo pipefail
+          gate="build-aux/$APP_ID.gate.json"
+          jq --arg module "$MODULE" --arg config_opts "$CONFIG_OPTS" --arg test_args "$TEST_ARGS" '
+            def lines: split("\n") | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != ""));
+            def is_app: type == "object" and .name == $module;
+            if ([.modules[] | select(is_app)] | length) != 1
+            then error("the manifest does not have exactly one \($module) module") else . end
+            | .modules |= map(if is_app then
+                ."run-tests" = true
+                | if ($config_opts | lines) == [] then . else ."config-opts" += ($config_opts | lines) end
+              else . end)
+            | if ($test_args | lines) == [] then . else ."build-options"."test-args" += ($test_args | lines) end
+          ' "build-aux/$APP_ID.json" >"$gate"
+          echo "What the gate manifest changes:"
+          diff <(jq . "build-aux/$APP_ID.json") <(jq . "$gate") || [ "$?" -eq 1 ]
+
+      - name: Build the stable Flatpak and run meson test
+        id: build
+        uses: flatpak/flatpak-github-actions/flatpak-builder@79327416609af08178ad73b352877e51450790b3 # v6.8
+        with:
+          manifest-path: build-aux/${{ steps.conf.outputs.APP_ID }}.gate.json
+          arch: ${{ matrix.arch }}
+          bundle: ${{ steps.conf.outputs.MODULE }}-${{ matrix.arch }}.flatpak
+          run-tests: true
+          repo-dir: repo
+          # As Flathub's builds do, so the repository lint sees mirrored screenshots.
+          mirror-screenshots-url: https://dl.flathub.org/media
+          upload-artifact: false
+          keep-build-dirs: ${{ inputs.verify_command != '' }}
+          cache: ${{ inputs.restore_cache }}
+          cache-key: release-gate-${{ matrix.arch }}-cargo-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          # Never saved, and no input changes that: the bump changes Cargo.lock, so no later release
+          # has the same key, and an entry of a few GB per architecture would evict the ones the
+          # caller's CI restores. The action falls back to the newest flatpak-builder entry.
+          save-cache: false
+
+      - name: Run the repository's check of the build
+        id: verify
+        if: inputs.verify_command != ''
+        env:
+          VERIFY_COMMAND: ${{ inputs.verify_command }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          bash -euo pipefail -c "$VERIFY_COMMAND"
+
+      - name: Lint the manifest and the repository
+        id: lint
+        env:
+          APP_ID: ${{ steps.conf.outputs.APP_ID }}
+        run: |
+          set -euo pipefail
+          flatpak-builder-lint manifest "build-aux/$APP_ID.json"
+          flatpak-builder-lint repo repo
+
+      # flatpak-release-assets merges the artifacts of this name.
+      - name: Upload the bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flatpak-bundle-${{ matrix.arch }}
+          path: ${{ steps.conf.outputs.MODULE }}-${{ matrix.arch }}.flatpak
+          if-no-files-found: error
+          retention-days: 7
+
+  # cargo-deny with every check, the RustSec advisories included. Unconditional: the caller's CI may
+  # leave the advisories out of the push a release comes from. It reads the commit without the bump's
+  # patch, which changes only the version of the application's own package in Cargo.lock.
+  audit:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: ${{ inputs.rust_toolchain }}
+
+      - name: Set up cargo-deny
+        uses: leinardi/gh-composite-actions/setup-cargo-deny@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
+
+      - name: Check the Rust dependencies with cargo-deny
+        id: deny
+        run: make rust-deny
