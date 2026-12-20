@@ -12,6 +12,11 @@ on:
 
 permissions: {}
 
+# A container job's own default is sh.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   assets:
     runs-on: ubuntu-26.04

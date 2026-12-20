@@ -62,6 +62,11 @@ on:
 
 permissions: {}
 
+# A container job's own default is sh.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   # The volume on /var/lib/flatpak keeps the runtime's update off the container's overlay, where a
   # write that renames a directory of an image layer fails ("Invalid cross-device link").

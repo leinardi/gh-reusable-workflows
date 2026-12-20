@@ -51,6 +51,11 @@ on:
 
 permissions: {}
 
+# A container job's own default is sh.
+defaults:
+  run:
+    shell: bash
+
 env:
   # Relative to the workspace, inside _flatpak, which the application ignores and its manifest skips.
   PAYLOAD: _flatpak/flathub-payload

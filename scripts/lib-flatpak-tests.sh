@@ -126,6 +126,7 @@ COMMON_RULES='
 	def common:
 		(select((.on | keys) != ["workflow_call"]) | "it runs on more than a call"),
 		(select(.permissions != {}) | "the workflow has permissions of its own"),
+		(select(.defaults.run != {shell: "bash"}) | "the scripts do not run in bash"),
 		(.jobs | to_entries[]
 			| (select(.value.permissions != {contents: "read"}) | "\(.key): not contents: read only"),
 			  (select(.value["timeout-minutes"] == null) | "\(.key): no timeout"),
@@ -173,6 +174,7 @@ common_controls() {
 	planted "a push" '.on.push = {branches: ["main"]}' "runs on more than a call"
 	planted "an environment" "$first.environment = \"release\"" "runs in an environment"
 	planted "a permission for every job" '.permissions = {contents: "read"}' "permissions of its own"
+	planted "another shell in a container" 'del(.defaults)' "do not run in bash"
 	planted "no timeout" "${first%.jobs*}del(.jobs[\$job][\"timeout-minutes\"])" "no timeout"
 	planted "a nested reusable workflow" '.jobs.nested = {uses: "./.github/workflows/x.yaml", steps: []}' "calls another workflow"
 	planted "a token" "$first"'.steps[0].env.TOKEN = "${{ github.token }}"' "reads a token or a secret"
