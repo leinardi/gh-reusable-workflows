@@ -200,8 +200,10 @@ jobs:
           }
           echo "The files of $repository $branch (<) against the payload's (>):"
           diff_status=0
-          diff <(git -C "$BRANCH_DIR" ls-files | LC_ALL=C sort) \
-            <(cd "$PAYLOAD" && find . -type f -printf '%P\n' | LC_ALL=C sort) || diff_status=$?
+          # Both lists NUL-delimited, so that Git quotes no name; a name with a newline stays ambiguous.
+          diff <(git -C "$BRANCH_DIR" ls-files -z | LC_ALL=C sort -z | tr '\0' '\n') \
+            <(cd "$PAYLOAD" && find . -type f -printf '%P\0' | LC_ALL=C sort -z | tr '\0' '\n') \
+            || diff_status=$?
           [ "$diff_status" -le 1 ]
           echo "The Flathub manifest against $repository $branch:"
           if [ -f "$BRANCH_DIR/$APP_ID.json" ]; then

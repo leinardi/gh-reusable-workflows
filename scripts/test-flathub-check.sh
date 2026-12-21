@@ -157,6 +157,15 @@ expect_ok "a patch only on the branch passes"
 says "... and is named for review" "differs beyond the app source's tag and commit"
 says "... with its content" "-an old patch"
 says "... whatever its name" "-a patch with an accent"
+mkdir -p "$RUN_IN/$PAYLOAD/patches"
+cp "$released/patches/café.patch" "$RUN_IN/$PAYLOAD/patches/"
+diff_step v1.2.1
+if grep -qF 'café.patch' <<<"$LOG"; then
+	not_ok "a file on both sides is no difference in the file list, whatever its name" "$LOG"
+else
+	ok "a file on both sides is no difference in the file list, whatever its name"
+fi
+rm -r "$RUN_IN/$PAYLOAD/patches"
 rm -r "$released/patches"
 echo "Flathub's own README" >"$released/README.md"
 echo '[{"type": "archive"}]' >"$released/cargo-sources.json"
