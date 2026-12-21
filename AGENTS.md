@@ -14,16 +14,19 @@ their pin.
 | `.github/workflows/release-on-merge.yaml` | reusable | On the merge push: `versions` (read-only, runs `version_command`), `authorize` (API only: the PR, its one bump commit, the files), `ci` (`require-ci-green`). Outputs `release`/`tag`; the caller's `publish` job calls `simple-tag-and-release`. |
 | `.github/workflows/dependabot-release.yaml` | reusable | On a Dependabot merge push: `authorize` (API only: the last release tag, every commit since it Dependabot's verified commit or the merge of its pull request, at least one `fix`), `ci` (`require-ci-green`, then the default branch still at the push). Outputs `release`/`version`/`tag`; the caller's next job calls `simple-tag-and-release`. |
 | `.github/workflows/pre-commit-warmup.yaml` | reusable | Fills the `pre-commit` cache on the default branch, then prunes the older caches of that ref. |
+| `.github/workflows/flatpak-release-gate.yaml` | reusable | The gate of a Flatpak application's release: the stable manifest built with its tests on both architectures, the lints, the audit, the bundles. Never saves a cache. |
+| `.github/workflows/flathub-check.yaml` | reusable | The Flathub payload of a release: written, linted, compared with the Flathub branch and built from a clean directory. Pushes nothing. |
+| `.github/workflows/flatpak-release-assets.yaml` | reusable | Merges the bundles and the payload into `release-assets` and checks the exact list. |
 | `.github/workflows/local-*.yaml` | this repo | This repository's own CI, release and warm-up. They call the local reusable files, not `@v1`. |
 
 Each reusable workflow has a `.md` next to it: its contract (inputs, outputs, behaviour, usage).
 Keep it in step with the YAML.
 
 Shared logic lives in composite actions of `leinardi/gh-composite-actions` (`setup-svu`,
-`release-version`, `require-ci-green`, `prune-caches`), pinned to one release SHA everywhere here;
-their tests live there. No reusable workflow here calls another one: a nested `./` call's resolution
-is disputed, so `release-on-merge` and `dependabot-release` only decide, and their callers call
-`simple-tag-and-release` themselves, pinned to the same commit.
+`setup-cargo-deny`, `release-version`, `require-ci-green`, `prune-caches`), pinned to one release
+SHA everywhere here; their tests live there. No reusable workflow here calls another one: a nested
+`./` call's resolution is disputed, so `release-on-merge` and `dependabot-release` only decide, and
+their callers call `simple-tag-and-release` themselves, pinned to the same commit.
 
 ## Common commands
 
@@ -51,6 +54,9 @@ annotate pull requests.
 | `scripts/test-release-on-merge.sh` | the same for `release-on-merge`: the version comparison and the authorization table |
 | `scripts/test-dependabot-release.sh` | the same for `dependabot-release`: the authorization table and the head check |
 | `scripts/test-pre-commit-warmup.sh` | the warm-up's install step, and its cache key and prune wiring against `local-ci.yaml`, and one exact Python release in it and `local-pre-commit-warmup.yaml` |
+| `scripts/test-flatpak-release-gate.sh`, `scripts/test-flathub-check.sh`, `scripts/test-flatpak-release-assets.sh` | the Flatpak release workflows' scripts, and the rules a caller cannot check, each with a planted violation |
+| `scripts/lib-flatpak-tests.sh` | what those three share, sourced |
+| `.github/actionlint.yaml` | the runner labels actionlint does not know yet |
 | `.license-headers.conf` | which files carry the MIT header, read by the `check-license-headers` hook |
 | `scripts/bootstrap-mk-common.sh`, `.mk/` | shared make snippets from `leinardi/make-common`; `.mk/test.mk` is local |
 
@@ -106,6 +112,11 @@ annotate pull requests.
 - **Idempotent.** Re-running a failed release finishes it. Anything that already exists and
   disagrees with this run (a tag or draft on another commit, an asset with other content) fails with
   "needs a human" instead of being replaced.
+- **The Flatpak release workflows read the application from the caller's `build-aux/release.conf`**,
+  through make-common's `release-conf.sh`, and hold `contents: read` only. The gate's audit has no
+  condition, its build never saves a cache, and no input turns either off: a caller's own tests see
+  its pin and its inputs, not these files. The artifact names (`flatpak-bundle-<arch>`,
+  `flathub-payload`, `release-assets`) are a contract between the three.
 - **The step scripts stay self-contained** (inputs from `env:` only), because `make test` extracts
   and runs them outside the workflow. A change to a step script comes with a test case in its
   `scripts/test-*.sh`.
@@ -167,6 +178,7 @@ Run before considering an edit done. `make check` applies to every row.
 | `.github/workflows/release-on-merge.yaml` | `make test`; a step-script change adds a case to `scripts/test-release-on-merge.sh`; update `release-on-merge.md` |
 | `.github/workflows/dependabot-release.yaml` | `make test`; a step-script change adds a case to `scripts/test-dependabot-release.sh`; update `dependabot-release.md` |
 | `.github/workflows/pre-commit-warmup.yaml` | `make test` (`scripts/test-pre-commit-warmup.sh`); update `pre-commit-warmup.md`; a key change updates `local-ci.yaml`'s restore key too; to see a real prune, `gh workflow run local-pre-commit-warmup.yaml --ref <branch>` |
+| `.github/workflows/flatpak-release-gate.yaml`, `flathub-check.yaml`, `flatpak-release-assets.yaml` | `make test`; a step-script change adds a case to its `scripts/test-*.sh`, a new rule a planted violation; update its `.md`; only a caller's dry run builds for real, so pin one to the branch |
 | a `leinardi/gh-composite-actions` pin | the same SHA in every workflow and test; `make test`; read that release's notes for input or output changes |
 | `.github/workflows/local-*.yaml`, `.github/dependabot.yml` | `pre-commit run actionlint --all-files` |
 | `scripts/test-*.sh` | `make test`; break the code under test once and see the case fail |

@@ -1,0 +1,77 @@
+name: Flatpak release assets (reusable)
+
+# The files a release of a Flatpak application attaches, as the one artifact simple-tag-and-release
+# takes: the two bundles flatpak-release-gate uploaded in the calling run and the payload
+# flathub-check did. The publish run and the dry run both call it, so a dry run proves everything up
+# to the tag. Nothing is written outside the run.
+#
+# The inline scripts are tested by scripts/test-flatpak-release-assets.sh, which extracts them with
+# yq. Keep them self-contained: they read their inputs from env only.
+on:
+  workflow_call:
+
+permissions: {}
+
+# A container job's own default is sh.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  assets:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      # release-conf.sh prints a line only once the whole file passed its checks.
+      - name: Read build-aux/release.conf
+        id: conf
+        run: |
+          set -euo pipefail
+          scripts/release-conf.sh | tee -a "$GITHUB_OUTPUT"
+
+      - name: Download the bundles and the payload
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "{flatpak-bundle-*,flathub-payload}"
+          merge-multiple: true
+          path: _flatpak/release-assets
+
+      # A pattern matches what there is: a missing bundle would still publish, under a tag that can
+      # never move. So the list is checked, before the files become the release's artifact.
+      - name: Check the release assets
+        id: check
+        env:
+          MODULE: ${{ steps.conf.outputs.MODULE }}
+          ASSETS: _flatpak/release-assets
+        run: |
+          set -euo pipefail
+          want=$(printf '%s\n' flathub-payload.tar "$MODULE-aarch64.flatpak" "$MODULE-x86_64.flatpak" | LC_ALL=C sort)
+          have=$(find "$ASSETS" -mindepth 1 -printf '%P\n' | LC_ALL=C sort)
+          if [ "$have" != "$want" ]; then
+            printf 'The release assets are:\n%s\nwant:\n%s\n' "$have" "$want" >&2
+            exit 1
+          fi
+          empty=$(find "$ASSETS" -type f -empty -printf '%P\n')
+          if [ -n "$empty" ]; then
+            printf 'Empty release assets:\n%s\n' "$empty" >&2
+            exit 1
+          fi
+
+      # Overwrites the artifact of an earlier attempt, so that a re-run can finish the release.
+      - name: Upload the release assets
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-assets
+          path: _flatpak/release-assets
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7

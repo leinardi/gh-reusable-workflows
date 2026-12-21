@@ -48,10 +48,19 @@ jobs:
 * **`pre-commit-warmup.yaml`**
   Fill the `pre-commit` cache on the default branch so pull-request jobs start warm, and prune the
   older caches it replaces.
+* **`flatpak-release-gate.yaml`**
+  For a Meson and Flatpak application: build the stable manifest with its tests on x86_64 and
+  aarch64 as Flathub would, lint it and audit the dependencies before a release.
+* **`flathub-check.yaml`**
+  Write the payload of the Flathub repository for a release, lint it, show what it changes there and
+  build it from a clean directory. Nothing is pushed to Flathub.
+* **`flatpak-release-assets.yaml`**
+  Merge the bundles and the payload into the one artifact the release attaches, and check that
+  nothing is missing.
 
 The workflows build on the composite actions of
 [`leinardi/gh-composite-actions`](https://github.com/leinardi/gh-composite-actions) (`setup-svu`,
-`release-version`, `require-ci-green`, `prune-caches`), pinned by SHA.
+`setup-cargo-deny`, `release-version`, `require-ci-green`, `prune-caches`), pinned by SHA.
 
 See the corresponding `.md` file next to each workflow (for example:
 `.github/workflows/simple-tag-and-release.md`) for details and examples.
