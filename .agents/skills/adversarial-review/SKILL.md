@@ -48,7 +48,9 @@ and so is a `.md` promise the YAML does not keep.
 - `${{ inputs.* }}`, `${{ github.event.* }}` or a step output that came from input, inside a
   `run:` or `script:` body, is injection. It must go through `env:`.
 - Every `uses:` is a full 40-character SHA with a `# vX.Y.Z` comment. A tag or branch ref is a
-  finding. A downloaded binary needs a pinned version and a verified SHA-256.
+  finding. A downloaded binary needs a pinned version and a verified SHA-256. The one exception:
+  `ai-review.yaml` calls the reusable workflows of `leinardi/ai-code-review` at `@v1`, on
+  `pull_request_target`; it runs no code of the pull request (`AGENTS.md`, "Pull request reviews").
 - Permissions: top-level and per-job, least privilege. `contents: write` only where a ref or
   release is written.
 

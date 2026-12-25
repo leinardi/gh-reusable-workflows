@@ -29,4 +29,8 @@ unpinned code) is a vulnerability.
   inside a script.
 - Every third-party action is pinned to a full commit SHA; downloaded tools (`svu`) are pinned to a
   version and verified against a pinned SHA-256.
+- The one exception to pinning by SHA is this repository's own `ai-review.yaml`, which is not a
+  reusable workflow: it calls the maintainer's
+  [ai-code-review](https://github.com/leinardi/ai-code-review) at `@v1`, on `pull_request_target`,
+  and runs no code of the pull request.
 - Each workflow declares the permissions it needs, and callers grant exactly those.

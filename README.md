@@ -23,6 +23,8 @@ jobs:
   (`@v1`), never `@main`. Dependabot keeps SHA pins current.
 * Filenames without a prefix are intended to be reusable.
 * Workflows with a prefix like `local-` are internal to this repo (e.g. `local-ci.yaml`).
+* `ai-review.yaml` is internal too, not a reusable workflow: it reviews this repository's own pull
+  requests.
 
 ---
 
