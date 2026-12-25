@@ -18,6 +18,7 @@ their pin.
 | `.github/workflows/flathub-check.yaml` | reusable | The Flathub payload of a release: written, linted, compared with the Flathub branch and built from a clean directory. Pushes nothing. |
 | `.github/workflows/flatpak-release-assets.yaml` | reusable | Merges the bundles and the payload into `release-assets` and checks the exact list. |
 | `.github/workflows/local-*.yaml` | this repo | This repository's own CI, release and warm-up. They call the local reusable files, not `@v1`. |
+| `.github/workflows/ai-review.yaml` | this repo | Not a reusable workflow, despite its name without `local-`: the review of this repository's own pull requests ([Pull request reviews](#pull-request-reviews)). |
 
 Each reusable workflow has a `.md` next to it: its contract (inputs, outputs, behaviour, usage).
 Keep it in step with the YAML.
@@ -40,7 +41,7 @@ pre-commit run check-license-headers --all-files  # the MIT header on every code
 ```
 
 `make check` runs actionlint, yamllint, markdownlint, shellcheck, prettier, checkmake and the
-license-header check. In CI, `ci-result` is the one required check: it needs `pre-commit-all`,
+license-header check. `ci-result` is the one required check of CI: it needs `pre-commit-all`,
 `conventional-commits` and `release-workflow-tests` (`local-ci.yaml`); the reviewdog jobs only
 annotate pull requests.
 
@@ -48,7 +49,8 @@ annotate pull requests.
 
 | Path | What lives there |
 | --- | --- |
-| `.github/workflows/` | the reusable workflows, their `.md` contracts, and the `local-*` workflows |
+| `.github/workflows/` | the reusable workflows, their `.md` contracts, the `local-*` workflows, and `ai-review.yaml` |
+| `.ai-code-review.yaml` | how the pull requests here are reviewed ([Pull request reviews](#pull-request-reviews)) |
 | `scripts/test-simple-tag-and-release.sh` | extracts the release workflow's step scripts with `yq` and tests them |
 | `scripts/test-version-bump-pr.sh` | the same for `version-bump-pr` (throwaway repositories, a local bare origin) |
 | `scripts/test-release-on-merge.sh` | the same for `release-on-merge`: the version comparison and the authorization table |
@@ -74,7 +76,9 @@ annotate pull requests.
   `tag_prefix` defaults to `v`. A breaking change is a `v2`.
 - **Inputs reach shell and JavaScript through `env:` only**, never as `${{ inputs.* }}` inside
   `run:` or `script:`.
-- **Every action is pinned to a full commit SHA** with the version in a trailing comment.
+- **Every action is pinned to a full commit SHA** with the version in a trailing comment. The one
+  exception is `ai-review.yaml`, which calls the reusable workflows of `leinardi/ai-code-review` at
+  `@v1` ([Pull request reviews](#pull-request-reviews)).
 - **Least privilege.** A reusable workflow declares the permissions it needs; callers grant exactly
   those. The one exception is `pre-commit-warmup.yaml`'s `prune` job, which declares none and runs
   with the calling job's grant: a nested job that requests a permission its caller does not grant
@@ -134,6 +138,29 @@ make-common files are exempt.
 Prose wraps at 100 columns (markdownlint `line-length`, `.editorconfig`); tables, code blocks and
 headings may run longer. Never wrap inside a table, a code block or a link target.
 
+## Pull request reviews
+
+[ai-code-review](https://github.com/leinardi/ai-code-review) reviews every pull request with Claude
+(`.github/workflows/ai-review.yaml`, settings in `.ai-code-review.yaml`; the versions on `main`
+count). The App `leinardi-ai-review-public` posts the results. It replaces CodeRabbit: do not comment
+`@coderabbitai` any more.
+
+- **It starts by itself** when a pull request is opened, marked ready or pushed to. Comment `/review`,
+  with nothing else in the comment, to get a review again or after a failed one. Every review uses the
+  maintainer's Claude plan, so push finished work, not every small step.
+- **One comment is the summary**, edited after each round: the result, the open findings and a prompt
+  with all of them. New findings on the diff also get inline comments. Older reviews are hidden.
+- **Check each finding against the code.** Fix it, or answer in its conversation why it does not hold:
+  the next round reads the answer. Conversations about fixed findings are resolved automatically.
+- **The required check `ai-code-review (main)`** is green when nothing blocks the merge, yellow while
+  there is no result, and red for blocking findings or a failed review; its text gives the reason.
+- **Approvals:** the App approves the maintainer's pull requests when nothing blocks them. It never
+  approves those of bots, such as Dependabot, or from forks: they get the comment, the check and,
+  where something blocks, a request for changes, and the maintainer decides. A fork's pull request
+  needs a `/review` from the maintainer for each commit.
+- A push makes the approval outdated, and a pull request has to be up to date with `main`: update it
+  once, right before the merge.
+
 ## Commit messages
 
 All commits MUST be Conventional Commits 1.0.0 **with a scope**:
@@ -180,7 +207,7 @@ Run before considering an edit done. `make check` applies to every row.
 | `.github/workflows/pre-commit-warmup.yaml` | `make test` (`scripts/test-pre-commit-warmup.sh`); update `pre-commit-warmup.md`; a key change updates `local-ci.yaml`'s restore key too; to see a real prune, `gh workflow run local-pre-commit-warmup.yaml --ref <branch>` |
 | `.github/workflows/flatpak-release-gate.yaml`, `flathub-check.yaml`, `flatpak-release-assets.yaml` | `make test`; a step-script change adds a case to its `scripts/test-*.sh`, a new rule a planted violation; update its `.md`; only a caller's dry run builds for real, so pin one to the branch |
 | a `leinardi/gh-composite-actions` pin | the same SHA in every workflow and test; `make test`; read that release's notes for input or output changes |
-| `.github/workflows/local-*.yaml`, `.github/dependabot.yml` | `pre-commit run actionlint --all-files` |
+| `.github/workflows/local-*.yaml`, `.github/workflows/ai-review.yaml`, `.github/dependabot.yml` | `pre-commit run actionlint --all-files` |
 | `scripts/test-*.sh` | `make test`; break the code under test once and see the case fail |
 | `.license-headers.conf`, any new code file | `pre-commit run check-license-headers --all-files`; for the configuration, a file without the header must still fail it |
 | `.pre-commit-config.yaml`, `Makefile`, `.mk/test.mk` | `make check`, `make help` |

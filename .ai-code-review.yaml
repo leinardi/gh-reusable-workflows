@@ -1,0 +1,47 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/leinardi/ai-code-review/v1/schema/settings.schema.json
+#
+# How https://github.com/leinardi/ai-code-review reviews the pull requests here. Only the version on
+# main counts. AGENTS.md ("Pull request reviews") says how to work with it.
+
+# gh-leinardi-iac requires the check this reports, so switching it off here blocks every merge.
+approve: true
+
+guidance:
+  - .agents/skills/adversarial-review/SKILL.md
+  - AGENTS.md
+
+instructions:
+  - text: |
+      CI runs the gates, so do not report missing evidence that they were run.
+  - text: |
+      These files are copies from make-common, where a change to them is made and reviewed. Report
+      only an edit that does not come from there, or what would break this repository.
+    paths:
+      - .mk/.mk-common-version
+      - .mk/help.mk
+      - .mk/password.mk
+      - .mk/pre-commit.mk
+      - scripts/bootstrap-mk-common.sh
+
+skip:
+  titles: [WIP]
+
+related:
+  - repos: [leinardi/gh-composite-actions, leinardi/gha-pre-commit-reviewdog-actions]
+    why: >-
+      The actions the workflows here use, pinned by SHA: the reusable workflows take
+      gh-composite-actions (setup-svu, release-version, require-ci-green and others), local-ci.yaml
+      takes the reviewdog actions. Look there when a pin moves, or for the inputs of a call.
+    clone: on-demand
+  - repo: leinardi/make-common
+    why: >-
+      The make fragments, the bootstrap script and the check-license-headers hook used here, and the
+      release-conf.sh with which the Flatpak workflows read a caller's build-aux/release.conf. Look
+      there when a copy or the hook's rev changes, or what those workflows take from that script.
+    clone: on-demand
+  - repos: [leinardi/gx52, leinardi/gh-composite-actions]
+    why: >-
+      Typical callers: gx52 of the version bump, release on merge, Flatpak, release and warm-up
+      workflows, gh-composite-actions of the Dependabot release. Look there when an input, an output,
+      a default or a required permission changes, to see what would break.
+    clone: on-demand
