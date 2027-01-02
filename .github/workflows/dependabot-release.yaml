@@ -446,7 +446,7 @@ jobs:
       tag: ${{ steps.mark.outputs.tag }}
     steps:
       - name: Wait for CI to pass on the pushed commit
-        uses: leinardi/gh-composite-actions/require-ci-green@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
+        uses: leinardi/gh-composite-actions/require-ci-green@1c38d6a64dcdb4b0063f6cb3ced9721ed9022541 # v1.6.1
         with:
           sha: ${{ github.sha }}
           workflow: .github/workflows/${{ inputs.ci_workflow }}
