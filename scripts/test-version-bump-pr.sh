@@ -274,12 +274,12 @@ check "publish reads the same trunk" "$(wf '.jobs.publish.steps[] | select(.id =
 	"\${{ inputs.base_branch || github.event.repository.default_branch }}"
 # A dry run resolves and bumps exactly as a real run: no bump-job step is skipped on it. The
 # resolution itself is the pinned release-version action's, tested in gh-composite-actions at
-# addc113a34e0a96ca2e08218380fdecad2fdd230 (v1.4.2), release-version/release-version.test.sh:
+# 1c38d6a64dcdb4b0063f6cb3ced9721ed9022541 (v1.6.1), release-version/release-version.test.sh:
 # "feat derives a minor" (v1.2.0 + feat, empty input: v1.3.0) and "only chore/docs commits:
 # nothing to bump" (v1.2.0 + chore and docs, empty input: fails "nothing to bump").
 check "the version is resolved by the pinned release-version, on every run" \
 	"$(wf '.jobs.bump.steps[] | select(.id == "resolve") | .uses + " " + (.if // "always") + " " + .with.version')" \
-	"leinardi/gh-composite-actions/release-version@addc113a34e0a96ca2e08218380fdecad2fdd230 always \${{ inputs.version }}"
+	"leinardi/gh-composite-actions/release-version@1c38d6a64dcdb4b0063f6cb3ced9721ed9022541 always \${{ inputs.version }}"
 check "no bump-job step depends on dry_run" \
 	"$(wf '[.jobs.bump.steps[] | select((.if // "") | test("dry_run"))] | length')" "0"
 check "the patch artifact is uploaded on every run" \

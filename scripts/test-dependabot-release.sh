@@ -718,7 +718,7 @@ check "ci: needs the authorization" "$(wf '.jobs.ci.needs + " " + .jobs.ci.if')"
 check "ci: waits on the pushed SHA, for the push to the default branch" \
 	"$(wf '.jobs.ci.steps[0].with.sha + " " + .jobs.ci.steps[0].with["accepted-events"]')" "\${{ github.sha }} push"
 check "ci: the pinned require-ci-green" "$(wf '.jobs.ci.steps[0].uses')" \
-	"leinardi/gh-composite-actions/require-ci-green@addc113a34e0a96ca2e08218380fdecad2fdd230"
+	"leinardi/gh-composite-actions/require-ci-green@1c38d6a64dcdb4b0063f6cb3ced9721ed9022541"
 check "ci: release=true is written after the gate, in the same job" "$(wf '.jobs.ci.steps[1].id')" "mark"
 check "ci: the mark gets the authorized version" "$(wf '.jobs.ci.steps[1].env.VERSION + " " + .jobs.ci.steps[1].env.TAG')" \
 	"\${{ needs.authorize.outputs.version }} \${{ needs.authorize.outputs.tag }}"

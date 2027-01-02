@@ -119,7 +119,7 @@ jobs:
       # release still goes out while GitHub's release downloads are failing.
       - name: Install svu
         if: inputs.version == '' && inputs.semver == ''
-        uses: leinardi/gh-composite-actions/setup-svu@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
+        uses: leinardi/gh-composite-actions/setup-svu@1c38d6a64dcdb4b0063f6cb3ced9721ed9022541 # v1.6.1
 
       # The release-version action knows `version` only. This keeps the
       # deprecated `semver` alias working: the two may both be set only to the
@@ -166,7 +166,7 @@ jobs:
 
       - name: Resolve the version to release
         id: resolve
-        uses: leinardi/gh-composite-actions/release-version@addc113a34e0a96ca2e08218380fdecad2fdd230 # v1.4.2
+        uses: leinardi/gh-composite-actions/release-version@1c38d6a64dcdb4b0063f6cb3ced9721ed9022541 # v1.6.1
         with:
           version: ${{ steps.input.outputs.version }}
           tag-prefix: ${{ inputs.tag_prefix }}
